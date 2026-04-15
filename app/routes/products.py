@@ -14,14 +14,16 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 
 def _get_filter_options(session) -> tuple[list[str], list[str]]:
+    # SQLModel annotiert Felder als Python-Typen; zur Laufzeit sind es
+    # SQLAlchemy-Column-Ausdrücke — bekannte Limitation, daher type: ignore.
     categories = sorted(
         session.exec(
-            select(Product.category).where(Product.category.is_not(None)).distinct()
+            select(Product.category).where(Product.category.is_not(None)).distinct()  # type: ignore
         ).all()
     )
     stores = sorted(
         session.exec(
-            select(Product.store).where(Product.store.is_not(None)).distinct()
+            select(Product.store).where(Product.store.is_not(None)).distinct()  # type: ignore
         ).all()
     )
     return categories, stores
@@ -48,9 +50,9 @@ def list_products(
     if group_id:
         stmt = stmt.where(Product.group_id == group_id)
     if q:
-        stmt = stmt.where(Product.name.contains(q))
+        stmt = stmt.where(Product.name.contains(q))  # type: ignore
 
-    products = session.exec(stmt.order_by(Product.created_at.desc())).all()
+    products = session.exec(stmt.order_by(Product.created_at.desc())).all()  # type: ignore
     groups = session.exec(select(ProductGroup).order_by(ProductGroup.name)).all()
     categories, stores = _get_filter_options(session)
 
@@ -113,7 +115,9 @@ def create_product(
     try:
         parsed_date = date.fromisoformat(purchase_date) if purchase_date else None
     except ValueError:
-        raise HTTPException(status_code=422, detail="Ungültiges Datumsformat. Erwartet: YYYY-MM-DD")
+        raise HTTPException(
+            status_code=422, detail="Ungültiges Datumsformat. Erwartet: YYYY-MM-DD"
+        )
 
     price_per_100 = calculate_price_per_100(price, quantity_amount, quantity_unit)
 
@@ -154,7 +158,7 @@ def product_detail(
         group_products = session.exec(
             select(Product)
             .where(Product.group_id == product.group_id)
-            .order_by(Product.price_per_100)
+            .order_by(Product.price_per_100)  # type: ignore
         ).all()
 
     flash = None
@@ -226,7 +230,9 @@ def update_product(
     try:
         parsed_date = date.fromisoformat(purchase_date) if purchase_date else None
     except ValueError:
-        raise HTTPException(status_code=422, detail="Ungültiges Datumsformat. Erwartet: YYYY-MM-DD")
+        raise HTTPException(
+            status_code=422, detail="Ungültiges Datumsformat. Erwartet: YYYY-MM-DD"
+        )
 
     product.name = name
     product.brand = brand or None
@@ -236,7 +242,9 @@ def update_product(
     product.quantity_unit = quantity_unit
     product.store = store or None
     product.price = price
-    product.price_per_100 = calculate_price_per_100(price, quantity_amount, quantity_unit)
+    product.price_per_100 = calculate_price_per_100(
+        price, quantity_amount, quantity_unit
+    )
     product.purchase_date = parsed_date
     product.notes = notes or None
     product.group_id = group_id or None

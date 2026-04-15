@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from typing import Any, cast
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
@@ -20,7 +21,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Shopping Advisor", lifespan=lifespan)
 
 # Jinja2 globals für Templates
-templates.env.globals["cert_classes"] = {
+# cast() nötig: Jinja2-Stubs annotieren env.globals mit zu engem Typ
+jinja_globals = cast(dict[str, Any], templates.env.globals)
+jinja_globals["cert_classes"] = {
     "konventionell": "bg-gray-100 text-gray-600 border border-gray-300",
     "EU-Bio": "bg-green-100 text-green-700 border border-green-300",
     "Demeter": "bg-emerald-700 text-white border border-emerald-800",
@@ -28,9 +31,9 @@ templates.env.globals["cert_classes"] = {
     "Naturland": "bg-teal-600 text-white border border-teal-700",
     "Fairtrade": "bg-amber-500 text-white border border-amber-600",
 }
-templates.env.globals["price_per_100_label"] = price_per_100_label
-templates.env.globals["format_price"] = format_price
-templates.env.globals["format_price_per_100"] = format_price_per_100
+jinja_globals["price_per_100_label"] = price_per_100_label
+jinja_globals["format_price"] = format_price
+jinja_globals["format_price_per_100"] = format_price_per_100
 
 app.include_router(products.router)
 app.include_router(groups.router)
@@ -38,23 +41,25 @@ app.include_router(groups.router)
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request, session: SessionDep):
-    total_products = session.exec(select(func.count(Product.id))).one()
-    total_groups = session.exec(select(func.count(ProductGroup.id))).one()
+    # SQLModel annotiert Felder als Python-Typen; zur Laufzeit sind es
+    # SQLAlchemy-Column-Ausdrücke. Bekannte Limitation, daher type: ignore.
+    total_products = session.exec(select(func.count(Product.id))).one()  # type: ignore
+    total_groups = session.exec(select(func.count(ProductGroup.id))).one()  # type: ignore
     recent_products = session.exec(
-        select(Product).order_by(Product.created_at.desc()).limit(5)
+        select(Product).order_by(Product.created_at.desc()).limit(5)  # type: ignore
     ).all()
 
     avg_bio_ppu = session.exec(
         select(func.avg(Product.price_per_100)).where(
             Product.certification != Certification.CONVENTIONAL,
-            Product.price_per_100.is_not(None),
+            Product.price_per_100.is_not(None),  # type: ignore
         )
     ).one()
 
     avg_conv_ppu = session.exec(
         select(func.avg(Product.price_per_100)).where(
             Product.certification == Certification.CONVENTIONAL,
-            Product.price_per_100.is_not(None),
+            Product.price_per_100.is_not(None),  # type: ignore
         )
     ).one()
 

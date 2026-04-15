@@ -63,13 +63,11 @@ def group_detail(
     products = session.exec(
         select(Product)
         .where(Product.group_id == group_id)
-        .order_by(Product.price_per_100)
+        .order_by(Product.price_per_100)  # type: ignore
     ).all()
 
     available_products = session.exec(
-        select(Product)
-        .where(Product.group_id.is_(None))
-        .order_by(Product.name)
+        select(Product).where(Product.group_id.is_(None)).order_by(Product.name)  # type: ignore
     ).all()
 
     min_ppu = min(
