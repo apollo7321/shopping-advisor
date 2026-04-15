@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{% if group %}Gruppe bearbeiten{% else %}Neue Vergleichsgruppe{% endif %} – Shopping Advisor{% endblock %}
+
+{% block content %}
+<div class="max-w-lg">
+
+  <div class="text-sm text-gray-400 mb-4">
+    <a href="/groups" class="hover:text-gray-600">Vergleichsgruppen</a>
+    <span class="mx-2">›</span>
+    <span>{% if group %}Bearbeiten{% else %}Neu{% endif %}</span>
+  </div>
+
+  <h1 class="text-2xl font-bold text-gray-900 mb-6">
+    {% if group %}Gruppe bearbeiten{% else %}Neue Vergleichsgruppe{% endif %}
+  </h1>
+
+  <form
+    method="post"
+    action="{% if group %}/groups/{{ group.id }}/edit{% else %}/groups{% endif %}"
+    class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-5"
+  >
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">
+        Name <span class="text-red-500">*</span>
+      </label>
+      <input type="text" name="name" required
+        value="{{ group.name if group else '' }}"
+        placeholder="z.B. Kuhmilch Vergleich"
+        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+      <p class="text-xs text-gray-400 mt-1">Wähle einen beschreibenden Namen für den Vergleich.</p>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Beschreibung</label>
+      <textarea name="description" rows="3"
+        placeholder="z.B. Vergleich verschiedener Milchsorten: Kuhmilch konventionell, Bio und Demeter"
+        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 resize-none">{{ group.description if group else '' }}</textarea>
+    </div>
+
+    <div class="flex gap-3 pt-2">
+      <button type="submit"
+        class="bg-green-700 hover:bg-green-800 text-white font-medium px-6 py-2 rounded-lg text-sm transition-colors shadow-sm">
+        {% if group %}Speichern{% else %}Gruppe erstellen{% endif %}
+      </button>
+      <a href="{% if group %}/groups/{{ group.id }}{% else %}/groups{% endif %}"
+        class="text-gray-600 hover:text-gray-800 font-medium px-4 py-2 rounded-lg text-sm hover:bg-gray-100 transition-colors">
+        Abbrechen
+      </a>
+    </div>
+  </form>
+</div>
+{% endblock %}

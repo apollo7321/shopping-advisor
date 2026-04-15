@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Artikel – Shopping Advisor{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <!-- Header -->
+  <div class="flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-gray-900">Artikel</h1>
+    <a href="/products/new" class="inline-flex items-center gap-2 bg-green-700 hover:bg-green-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shadow-sm">
+      + Artikel hinzufügen
+    </a>
+  </div>
+
+  <!-- Filter -->
+  <form method="get" action="/products" class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Suche</label>
+        <input type="text" name="q" value="{{ filters.q or '' }}" placeholder="Artikelname..."
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Zertifizierung</label>
+        <select name="certification" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+          <option value="">Alle</option>
+          {% for cert in certifications %}
+          <option value="{{ cert.value }}" {% if filters.certification == cert.value %}selected{% endif %}>{{ cert.value }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Kategorie</label>
+        <select name="category" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+          <option value="">Alle</option>
+          {% for cat in categories %}
+          <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Laden</label>
+        <select name="store" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+          <option value="">Alle</option>
+          {% for s in stores %}
+          <option value="{{ s }}" {% if filters.store == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="flex gap-2 mt-3">
+      <button type="submit" class="bg-green-700 hover:bg-green-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+        Filtern
+      </button>
+      <a href="/products" class="text-sm text-gray-500 hover:text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+        Zurücksetzen
+      </a>
+    </div>
+  </form>
+
+  <!-- Tabelle -->
+  {% if products %}
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 border-b border-gray-200">
+        <tr>
+          <th class="text-left px-4 py-3 font-semibold text-gray-600">Artikel</th>
+          <th class="text-left px-4 py-3 font-semibold text-gray-600">Zertifizierung</th>
+          <th class="text-left px-4 py-3 font-semibold text-gray-600">Menge</th>
+          <th class="text-right px-4 py-3 font-semibold text-gray-600">Preis</th>
+          <th class="text-right px-4 py-3 font-semibold text-gray-600">Pro 100</th>
+          <th class="text-left px-4 py-3 font-semibold text-gray-600">Laden</th>
+          <th class="text-left px-4 py-3 font-semibold text-gray-600">Datum</th>
+          <th class="text-left px-4 py-3 font-semibold text-gray-600">Gruppe</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {% for p in products %}
+        <tr class="hover:bg-gray-50 transition-colors cursor-pointer" onclick="window.location='/products/{{ p.id }}'">
+          <td class="px-4 py-3">
+            <div class="font-medium text-gray-900">{{ p.name }}</div>
+            {% if p.brand %}<div class="text-xs text-gray-400">{{ p.brand }}</div>{% endif %}
+            {% if p.category %}<div class="text-xs text-gray-400">{{ p.category }}</div>{% endif %}
+          </td>
+          <td class="px-4 py-3">
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {{ cert_classes.get(p.certification, 'bg-gray-100 text-gray-600') }}">
+              {{ p.certification }}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-gray-700">{{ p.quantity_amount }} {{ p.quantity_unit }}</td>
+          <td class="px-4 py-3 text-right font-semibold text-gray-800">{{ "%.2f"|format(p.price) }} €</td>
+          <td class="px-4 py-3 text-right text-gray-600">
+            {% if p.price_per_100 %}
+              {{ "%.4f"|format(p.price_per_100) }}&nbsp;{{ price_per_100_label(p.quantity_unit) }}
+            {% else %}–{% endif %}
+          </td>
+          <td class="px-4 py-3 text-gray-600">{{ p.store or '–' }}</td>
+          <td class="px-4 py-3 text-gray-500 text-xs">
+            {{ p.purchase_date.strftime('%d.%m.%Y') if p.purchase_date else '–' }}
+          </td>
+          <td class="px-4 py-3">
+            {% if p.group %}
+              <a href="/groups/{{ p.group.id }}" onclick="event.stopPropagation()"
+                 class="text-green-700 hover:underline text-xs">{{ p.group.name }}</a>
+            {% else %}
+              <span class="text-gray-300 text-xs">–</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="px-4 py-3 border-t border-gray-100 text-xs text-gray-400">
+      {{ products|length }} Artikel
+    </div>
+  </div>
+  {% else %}
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-12 text-center text-gray-400">
+    <div class="text-4xl mb-2">🔍</div>
+    <p>Keine Artikel gefunden.</p>
+    {% if filters.q or filters.certification or filters.category or filters.store %}
+      <a href="/products" class="mt-2 inline-block text-green-700 hover:underline text-sm">Filter zurücksetzen</a>
+    {% else %}
+      <a href="/products/new" class="mt-2 inline-block text-green-700 hover:underline text-sm">Ersten Artikel hinzufügen →</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

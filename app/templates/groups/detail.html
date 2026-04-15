@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} – Shopping Advisor{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <!-- Breadcrumb -->
+  <div class="text-sm text-gray-400">
+    <a href="/groups" class="hover:text-gray-600">Vergleichsgruppen</a>
+    <span class="mx-2">›</span>
+    <span class="text-gray-700">{{ group.name }}</span>
+  </div>
+
+  <!-- Gruppen-Header -->
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm px-6 py-5 flex items-start justify-between gap-4">
+    <div>
+      <h1 class="text-xl font-bold text-gray-900">{{ group.name }}</h1>
+      {% if group.description %}
+      <p class="text-sm text-gray-500 mt-1">{{ group.description }}</p>
+      {% endif %}
+      <p class="text-xs text-gray-400 mt-2">{{ products|length }} Artikel · Erstellt {{ group.created_at.strftime('%d.%m.%Y') }}</p>
+    </div>
+    <div class="flex gap-2 shrink-0">
+      <a href="/groups/{{ group.id }}/edit"
+        class="text-sm bg-white hover:bg-gray-50 text-gray-700 font-medium px-3 py-1.5 rounded-lg border border-gray-300 transition-colors">
+        Bearbeiten
+      </a>
+      <form method="post" action="/groups/{{ group.id }}/delete"
+        onsubmit="return confirm('Gruppe löschen? Artikel werden nicht gelöscht, nur aus der Gruppe entfernt.')">
+        <button type="submit"
+          class="text-sm bg-white hover:bg-red-50 text-red-600 font-medium px-3 py-1.5 rounded-lg border border-red-200 transition-colors">
+          Löschen
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Vergleichstabelle -->
+  {% if products %}
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-gray-100">
+      <h2 class="font-semibold text-gray-800">Preisvergleich</h2>
+      {% if min_ppu and max_ppu and max_ppu > min_ppu %}
+      <p class="text-xs text-gray-400 mt-0.5">
+        Das teuerste Produkt kostet
+        <strong class="text-orange-600">{{ "%.1f"|format((max_ppu - min_ppu) / min_ppu * 100) }} % mehr</strong>
+        als das günstigste.
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b border-gray-100">
+          <tr>
+            <th class="text-left px-4 py-3 font-semibold text-gray-600">Artikel</th>
+            <th class="text-left px-4 py-3 font-semibold text-gray-600">Zertifizierung</th>
+            <th class="text-left px-4 py-3 font-semibold text-gray-600">Menge</th>
+            <th class="text-right px-4 py-3 font-semibold text-gray-600">Preis</th>
+            <th class="text-left px-4 py-3 font-semibold text-gray-600 w-56">Pro 100 (Vergleichswert)</th>
+            <th class="text-left px-4 py-3 font-semibold text-gray-600">Laden</th>
+            <th class="text-left px-4 py-3 font-semibold text-gray-600">Datum</th>
+            <th class="px-4 py-3"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-50">
+          {% for p in products %}
+          {% set is_cheapest = p.price_per_100 is not none and p.price_per_100 == min_ppu %}
+          <tr class="{% if is_cheapest %}bg-green-50{% else %}hover:bg-gray-50{% endif %} transition-colors">
+            <td class="px-4 py-3">
+              <a href="/products/{{ p.id }}" class="font-medium text-gray-900 hover:text-green-700 hover:underline">{{ p.name }}</a>
+              {% if p.brand %}<div class="text-xs text-gray-400">{{ p.brand }}</div>{% endif %}
+            </td>
+            <td class="px-4 py-3">
+              <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {{ cert_classes.get(p.certification, 'bg-gray-100 text-gray-600') }}">
+                {{ p.certification }}
+              </span>
+            </td>
+            <td class="px-4 py-3 text-gray-700">{{ p.quantity_amount }} {{ p.quantity_unit }}</td>
+            <td class="px-4 py-3 text-right font-semibold text-gray-800">{{ "%.2f"|format(p.price) }} €</td>
+            <td class="px-4 py-3">
+              {% if p.price_per_100 %}
+              <div class="flex items-center gap-1 {% if is_cheapest %}text-green-700 font-semibold{% else %}text-gray-700{% endif %} whitespace-nowrap mb-1">
+                {{ "%.4f"|format(p.price_per_100) }} {{ price_per_100_label(p.quantity_unit) }}
+                {% if is_cheapest %}<span title="Günstigstes Produkt">⭐</span>{% endif %}
+              </div>
+              {% if max_ppu and max_ppu > 0 %}
+              <div class="w-full bg-gray-100 rounded-full h-2">
+                <div class="h-2 rounded-full {% if is_cheapest %}bg-green-500{% else %}bg-orange-400{% endif %}"
+                  style="width: {{ ((p.price_per_100 / max_ppu) * 100)|round|int }}%">
+                </div>
+              </div>
+              {% endif %}
+              {% if min_ppu and p.price_per_100 > min_ppu %}
+              <div class="text-xs text-orange-500 mt-0.5">
+                +{{ "%.1f"|format((p.price_per_100 - min_ppu) / min_ppu * 100) }} % teurer
+              </div>
+              {% endif %}
+              {% else %}–{% endif %}
+            </td>
+            <td class="px-4 py-3 text-gray-600">{{ p.store or '–' }}</td>
+            <td class="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
+              {{ p.purchase_date.strftime('%d.%m.%Y') if p.purchase_date else '–' }}
+            </td>
+            <td class="px-4 py-3">
+              <form method="post" action="/groups/{{ group.id }}/remove-product/{{ p.id }}">
+                <button type="submit" title="Aus Gruppe entfernen"
+                  class="text-gray-300 hover:text-red-400 transition-colors text-xs px-1.5 py-1 rounded hover:bg-red-50">
+                  ✕
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Visuelle Zusammenfassung -->
+  {% if products|length > 1 %}
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-5">
+    <h3 class="font-semibold text-gray-800 mb-4">Preisübersicht (Preis pro 100)</h3>
+    <div class="space-y-3">
+      {% for p in products %}
+      {% if p.price_per_100 %}
+      <div>
+        <div class="flex items-center justify-between text-sm mb-1">
+          <span class="text-gray-700 font-medium">{{ p.name }}
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ml-1 {{ cert_classes.get(p.certification, 'bg-gray-100 text-gray-600') }}">
+              {{ p.certification }}
+            </span>
+          </span>
+          <span class="font-semibold {% if p.price_per_100 == min_ppu %}text-green-700{% else %}text-gray-700{% endif %}">
+            {{ "%.4f"|format(p.price_per_100) }} {{ price_per_100_label(p.quantity_unit) }}
+          </span>
+        </div>
+        <div class="w-full bg-gray-100 rounded-full h-5">
+          <div class="h-5 rounded-full flex items-center px-2 {% if p.price_per_100 == min_ppu %}bg-green-500{% else %}bg-orange-400{% endif %}"
+            style="width: max({{ ((p.price_per_100 / max_ppu) * 100)|round|int }}%, 2%)">
+            {% if p.price_per_100 == min_ppu %}
+            <span class="text-white text-xs font-medium">günstigster</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-10 text-center text-gray-400">
+    <div class="text-3xl mb-2">📦</div>
+    <p>Noch keine Artikel in dieser Gruppe.</p>
+    <p class="text-sm mt-1">Füge Artikel über die Artikelbearbeitung hinzu oder wähle unten einen vorhandenen aus.</p>
+  </div>
+  {% endif %}
+
+  <!-- Artikel zur Gruppe hinzufügen -->
+  {% if available_products %}
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-5">
+    <h3 class="font-semibold text-gray-800 mb-3">Vorhandenen Artikel hinzufügen</h3>
+    <form method="post" action="/groups/{{ group.id }}/add-product" class="flex gap-3 items-end">
+      <div class="flex-1">
+        <label class="block text-xs text-gray-500 mb-1">Artikel (ohne Gruppe)</label>
+        <select name="product_id" required
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+          <option value="">– Artikel wählen –</option>
+          {% for p in available_products %}
+          <option value="{{ p.id }}">{{ p.name }}{% if p.brand %} ({{ p.brand }}){% endif %} – {{ p.certification }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit"
+        class="bg-green-700 hover:bg-green-800 text-white font-medium px-4 py-2 rounded-lg text-sm transition-colors shrink-0">
+        Hinzufügen
+      </button>
+    </form>
+    <p class="text-xs text-gray-400 mt-2">
+      Weitere Artikel anlegen: <a href="/products/new" class="text-green-700 hover:underline">Neuer Artikel →</a>
+    </p>
+  </div>
+  {% else %}
+  <div class="bg-gray-50 rounded-xl border border-dashed border-gray-300 px-5 py-4 text-center text-sm text-gray-400">
+    Alle vorhandenen Artikel sind bereits einer Gruppe zugeordnet.
+    <a href="/products/new" class="text-green-700 hover:underline ml-1">Neuen Artikel anlegen →</a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
