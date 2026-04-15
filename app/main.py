@@ -2,12 +2,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
-from sqlmodel import Session, func, select
+from sqlmodel import func, select
 
-from app.database import create_db_and_tables, engine
+from app.database import SessionDep, create_db_and_tables
 from app.models import Certification, Product, ProductGroup
 from app.routes import groups, products
+from app.templates import templates
 from app.utils import format_price, format_price_per_100, price_per_100_label
 
 
@@ -18,8 +18,6 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Shopping Advisor", lifespan=lifespan)
-
-templates = Jinja2Templates(directory="app/templates")
 
 # Jinja2 globals für Templates
 templates.env.globals["cert_classes"] = {
@@ -34,48 +32,35 @@ templates.env.globals["price_per_100_label"] = price_per_100_label
 templates.env.globals["format_price"] = format_price
 templates.env.globals["format_price_per_100"] = format_price_per_100
 
-# Gleiche Globals auch für Router-Templates setzen
-products.templates.env.globals.update(templates.env.globals)
-groups.templates.env.globals.update(templates.env.globals)
-
 app.include_router(products.router)
 app.include_router(groups.router)
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request):
-    with Session(engine) as session:
-        total_products = session.exec(select(func.count(Product.id))).one()
-        total_groups = session.exec(select(func.count(ProductGroup.id))).one()
-        recent_products = session.exec(
-            select(Product).order_by(Product.created_at.desc()).limit(5)
-        ).all()
+def index(request: Request, session: SessionDep):
+    total_products = session.exec(select(func.count(Product.id))).one()
+    total_groups = session.exec(select(func.count(ProductGroup.id))).one()
+    recent_products = session.exec(
+        select(Product).order_by(Product.created_at.desc()).limit(5)
+    ).all()
 
-        bio_ppus = [
-            p.price_per_100
-            for p in session.exec(
-                select(Product).where(
-                    Product.certification != Certification.CONVENTIONAL,
-                    Product.price_per_100.is_not(None),
-                )
-            ).all()
-        ]
-        conv_ppus = [
-            p.price_per_100
-            for p in session.exec(
-                select(Product).where(
-                    Product.certification == Certification.CONVENTIONAL,
-                    Product.price_per_100.is_not(None),
-                )
-            ).all()
-        ]
+    avg_bio_ppu = session.exec(
+        select(func.avg(Product.price_per_100)).where(
+            Product.certification != Certification.CONVENTIONAL,
+            Product.price_per_100.is_not(None),
+        )
+    ).one()
 
-        avg_bio_ppu = sum(bio_ppus) / len(bio_ppus) if bio_ppus else None
-        avg_conv_ppu = sum(conv_ppus) / len(conv_ppus) if conv_ppus else None
+    avg_conv_ppu = session.exec(
+        select(func.avg(Product.price_per_100)).where(
+            Product.certification == Certification.CONVENTIONAL,
+            Product.price_per_100.is_not(None),
+        )
+    ).one()
 
-        price_diff_pct = None
-        if avg_bio_ppu and avg_conv_ppu:
-            price_diff_pct = round((avg_bio_ppu - avg_conv_ppu) / avg_conv_ppu * 100, 1)
+    price_diff_pct = None
+    if avg_bio_ppu and avg_conv_ppu:
+        price_diff_pct = round((avg_bio_ppu - avg_conv_ppu) / avg_conv_ppu * 100, 1)
 
     return templates.TemplateResponse(
         request,

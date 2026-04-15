@@ -1,22 +1,29 @@
+from datetime import date
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Form, Query, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from sqlmodel import select
 
 from app.database import SessionDep
 from app.models import Certification, Product, ProductGroup, QuantityUnit
+from app.templates import templates
 from app.utils import calculate_price_per_100
 
 router = APIRouter(prefix="/products", tags=["products"])
-templates = Jinja2Templates(directory="app/templates")
 
 
 def _get_filter_options(session) -> tuple[list[str], list[str]]:
-    all_products = session.exec(select(Product)).all()
-    categories = sorted({p.category for p in all_products if p.category})
-    stores = sorted({p.store for p in all_products if p.store})
+    categories = sorted(
+        session.exec(
+            select(Product.category).where(Product.category.is_not(None)).distinct()
+        ).all()
+    )
+    stores = sorted(
+        session.exec(
+            select(Product.store).where(Product.store.is_not(None)).distinct()
+        ).all()
+    )
     return categories, stores
 
 
@@ -93,9 +100,9 @@ def create_product(
     session: SessionDep,
     name: Annotated[str, Form()],
     quantity_amount: Annotated[float, Form()],
-    quantity_unit: Annotated[str, Form()],
+    quantity_unit: Annotated[QuantityUnit, Form()],
     price: Annotated[float, Form()],
-    certification: Annotated[str, Form()],
+    certification: Annotated[Certification, Form()],
     brand: Annotated[Optional[str], Form()] = None,
     category: Annotated[Optional[str], Form()] = None,
     store: Annotated[Optional[str], Form()] = None,
@@ -103,9 +110,11 @@ def create_product(
     notes: Annotated[Optional[str], Form()] = None,
     group_id: Annotated[Optional[int], Form()] = None,
 ):
-    from datetime import date
+    try:
+        parsed_date = date.fromisoformat(purchase_date) if purchase_date else None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Ungültiges Datumsformat. Erwartet: YYYY-MM-DD")
 
-    parsed_date = date.fromisoformat(purchase_date) if purchase_date else None
     price_per_100 = calculate_price_per_100(price, quantity_amount, quantity_unit)
 
     product = Product(
@@ -200,9 +209,9 @@ def update_product(
     product_id: int,
     name: Annotated[str, Form()],
     quantity_amount: Annotated[float, Form()],
-    quantity_unit: Annotated[str, Form()],
+    quantity_unit: Annotated[QuantityUnit, Form()],
     price: Annotated[float, Form()],
-    certification: Annotated[str, Form()],
+    certification: Annotated[Certification, Form()],
     brand: Annotated[Optional[str], Form()] = None,
     category: Annotated[Optional[str], Form()] = None,
     store: Annotated[Optional[str], Form()] = None,
@@ -210,13 +219,14 @@ def update_product(
     notes: Annotated[Optional[str], Form()] = None,
     group_id: Annotated[Optional[int], Form()] = None,
 ):
-    from datetime import date
-
     product = session.get(Product, product_id)
     if not product:
         return RedirectResponse("/products", status_code=303)
 
-    parsed_date = date.fromisoformat(purchase_date) if purchase_date else None
+    try:
+        parsed_date = date.fromisoformat(purchase_date) if purchase_date else None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Ungültiges Datumsformat. Erwartet: YYYY-MM-DD")
 
     product.name = name
     product.brand = brand or None

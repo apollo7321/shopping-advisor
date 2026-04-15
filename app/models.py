@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from enum import StrEnum
 from typing import Optional
 
@@ -28,7 +28,7 @@ class ProductGroup(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str
     description: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     products: list["Product"] = Relationship(back_populates="group")
 
@@ -49,6 +49,6 @@ class Product(SQLModel, table=True):
     purchase_date: Optional[date] = None
     notes: Optional[str] = None
     group_id: Optional[int] = Field(default=None, foreign_key="product_group.id")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     group: Optional[ProductGroup] = Relationship(back_populates="products")

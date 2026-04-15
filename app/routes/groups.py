@@ -2,14 +2,13 @@ from typing import Annotated, Optional
 
 from fastapi import APIRouter, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from sqlmodel import select
 
 from app.database import SessionDep
 from app.models import Product, ProductGroup
+from app.templates import templates
 
 router = APIRouter(prefix="/groups", tags=["groups"])
-templates = Jinja2Templates(directory="app/templates")
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -69,7 +68,7 @@ def group_detail(
 
     available_products = session.exec(
         select(Product)
-        .where(Product.group_id == None)
+        .where(Product.group_id.is_(None))
         .order_by(Product.name)
     ).all()
 
