@@ -21,7 +21,7 @@ Die SQLite-Datenbank wird unter `./data/shopping_advisor.db` gespeichert und ble
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install .
 .venv/bin/fastapi dev app/main.py
 ```
 
@@ -55,7 +55,6 @@ shopping-advisor/
 ├── data/                 # SQLite-Datenbank (wird automatisch angelegt)
 ├── Dockerfile
 ├── docker-compose.yml
-├── requirements.txt
 └── pyproject.toml
 ```
 

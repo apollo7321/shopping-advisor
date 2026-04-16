@@ -1,6 +1,6 @@
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Form, Query, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlmodel import select
 
@@ -58,7 +58,7 @@ def group_detail(
 ):
     group = session.get(ProductGroup, group_id)
     if not group:
-        return RedirectResponse("/groups", status_code=303)
+        raise HTTPException(status_code=404, detail="Vergleichsgruppe nicht gefunden")
 
     products = session.exec(
         select(Product)
@@ -103,7 +103,7 @@ def group_detail(
 def edit_group_form(request: Request, session: SessionDep, group_id: int):
     group = session.get(ProductGroup, group_id)
     if not group:
-        return RedirectResponse("/groups", status_code=303)
+        raise HTTPException(status_code=404, detail="Vergleichsgruppe nicht gefunden")
     return templates.TemplateResponse(
         request,
         "groups/form.html",
@@ -120,7 +120,7 @@ def update_group(
 ):
     group = session.get(ProductGroup, group_id)
     if not group:
-        return RedirectResponse("/groups", status_code=303)
+        raise HTTPException(status_code=404, detail="Vergleichsgruppe nicht gefunden")
     group.name = name
     group.description = description or None
     session.add(group)

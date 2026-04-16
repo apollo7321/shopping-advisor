@@ -1,4 +1,3 @@
-from datetime import date
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
@@ -8,7 +7,7 @@ from sqlmodel import select
 from app.database import SessionDep
 from app.models import Certification, Product, ProductGroup, QuantityUnit
 from app.templates import templates
-from app.utils import calculate_price_per_100
+from app.utils import calculate_price_per_100, parse_purchase_date
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -101,9 +100,9 @@ def new_product_form(request: Request, session: SessionDep):
 def create_product(
     session: SessionDep,
     name: Annotated[str, Form()],
-    quantity_amount: Annotated[float, Form()],
+    quantity_amount: Annotated[float, Form(gt=0)],
     quantity_unit: Annotated[QuantityUnit, Form()],
-    price: Annotated[float, Form()],
+    price: Annotated[float, Form(ge=0)],
     certification: Annotated[Certification, Form()],
     brand: Annotated[Optional[str], Form()] = None,
     category: Annotated[Optional[str], Form()] = None,
@@ -112,13 +111,7 @@ def create_product(
     notes: Annotated[Optional[str], Form()] = None,
     group_id: Annotated[Optional[int], Form()] = None,
 ):
-    try:
-        parsed_date = date.fromisoformat(purchase_date) if purchase_date else None
-    except ValueError:
-        raise HTTPException(
-            status_code=422, detail="Ungültiges Datumsformat. Erwartet: YYYY-MM-DD"
-        )
-
+    parsed_date = parse_purchase_date(purchase_date)
     price_per_100 = calculate_price_per_100(price, quantity_amount, quantity_unit)
 
     product = Product(
@@ -151,7 +144,7 @@ def product_detail(
 ):
     product = session.get(Product, product_id)
     if not product:
-        return RedirectResponse("/products", status_code=303)
+        raise HTTPException(status_code=404, detail="Artikel nicht gefunden")
 
     group_products = []
     if product.group_id:
@@ -188,7 +181,7 @@ def product_detail(
 def edit_product_form(request: Request, session: SessionDep, product_id: int):
     product = session.get(Product, product_id)
     if not product:
-        return RedirectResponse("/products", status_code=303)
+        raise HTTPException(status_code=404, detail="Artikel nicht gefunden")
 
     groups = session.exec(select(ProductGroup).order_by(ProductGroup.name)).all()
     categories, stores = _get_filter_options(session)
@@ -212,9 +205,9 @@ def update_product(
     session: SessionDep,
     product_id: int,
     name: Annotated[str, Form()],
-    quantity_amount: Annotated[float, Form()],
+    quantity_amount: Annotated[float, Form(gt=0)],
     quantity_unit: Annotated[QuantityUnit, Form()],
-    price: Annotated[float, Form()],
+    price: Annotated[float, Form(ge=0)],
     certification: Annotated[Certification, Form()],
     brand: Annotated[Optional[str], Form()] = None,
     category: Annotated[Optional[str], Form()] = None,
@@ -225,14 +218,9 @@ def update_product(
 ):
     product = session.get(Product, product_id)
     if not product:
-        return RedirectResponse("/products", status_code=303)
+        raise HTTPException(status_code=404, detail="Artikel nicht gefunden")
 
-    try:
-        parsed_date = date.fromisoformat(purchase_date) if purchase_date else None
-    except ValueError:
-        raise HTTPException(
-            status_code=422, detail="Ungültiges Datumsformat. Erwartet: YYYY-MM-DD"
-        )
+    parsed_date = parse_purchase_date(purchase_date)
 
     product.name = name
     product.brand = brand or None
